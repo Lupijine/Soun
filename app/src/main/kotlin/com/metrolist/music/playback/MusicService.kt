@@ -2672,6 +2672,21 @@ class MusicService :
 
     /** Set when a long track picked up where it was left; the player offers to start over. */
     val resumedFrom = MutableStateFlow<Pair<String, Long>?>(null)
+    private var resumedNoteJob: Job? = null
+
+    /** Shows "Resumed at" for a while; it goes away by itself even if the player is never opened. */
+    private fun noteResumed(
+        mediaId: String,
+        positionMs: Long,
+    ) {
+        resumedFrom.value = mediaId to positionMs
+        resumedNoteJob?.cancel()
+        resumedNoteJob =
+            scope.launch {
+                delay(RESUMED_NOTE_MS)
+                if (resumedFrom.value?.first == mediaId) resumedFrom.value = null
+            }
+    }
 
     fun startOverResumed() {
         val (mediaId, _) = resumedFrom.value ?: return
@@ -2696,7 +2711,7 @@ class MusicService :
                         (isEpisode || player.currentPosition < 5_000)
                     ) {
                         player.seekTo(savedPosition)
-                        if (!isEpisode) resumedFrom.value = episodeId to savedPosition
+                        if (!isEpisode) noteResumed(episodeId, savedPosition)
                         Timber.tag(TAG).d("Restored position: $episodeId to ${savedPosition}ms")
                     }
                 }
@@ -5399,6 +5414,7 @@ class MusicService :
         private const val INITIAL_BUFFER_RECOVERY_DELAY_MS = 15_000L
         private const val INITIAL_BUFFER_RECOVERY_POSITION_MS = 5_000L
         private const val STALL_RECOVERY_DELAY_MS = 25_000L
+        private const val RESUMED_NOTE_MS = 10_000L
         private const val STREAM_TAG = "SounStream"
         private const val TAG = "MusicService"
 

@@ -354,7 +354,9 @@ fun BottomSheetPlayer(
     val automix by playerConnection.service.automixItems.collectAsStateWithLifecycle()
     val repeatMode by playerConnection.repeatMode.collectAsStateWithLifecycle()
     val canSkipPrevious by playerConnection.canSkipPrevious.collectAsStateWithLifecycle()
-    val canSkipNext by playerConnection.canSkipNext.collectAsStateWithLifecycle()
+    val canSkipNextItem by playerConnection.canSkipNext.collectAsStateWithLifecycle()
+    // Soun: in a track with chapters, next moves to the next chapter, also in the last track.
+    val canSkipNext = canSkipNextItem || (chapters.isNotEmpty() && currentChapterIndex < chapters.lastIndex)
     val isMuted by playerConnection.isMuted.collectAsStateWithLifecycle()
 
     val sliderStyle by rememberEnumPreference(SliderStyleKey, SliderStyle.DEFAULT)
@@ -433,7 +435,7 @@ fun BottomSheetPlayer(
         enabled = playerBackground != PlayerBackgroundStyle.BLUR && !(playerBackground == PlayerBackgroundStyle.DEFAULT && useBlackBackground),
     )
 
-    if (!canSkipNext && automix.isNotEmpty()) {
+    if (!canSkipNextItem && automix.isNotEmpty()) {
         playerConnection.service.addToQueueAutomix(automix[0], 0)
     }
 
@@ -1045,13 +1047,22 @@ fun BottomSheetPlayer(
                         },
                     )
 
-                    resumedFrom?.takeIf { it.first == mediaMetadata.id }?.let { (_, position) ->
-                        SounResumePill(
-                            positionMs = position,
-                            color = TextBackgroundColor,
-                            onStartOver = playerConnection::startOverResumed,
-                            onTimeout = playerConnection::dismissResumed,
-                        )
+                    val resumedHere = resumedFrom?.takeIf { it.first == mediaMetadata.id }
+                    var shownResume by remember { mutableStateOf(resumedHere) }
+                    if (resumedHere != null) shownResume = resumedHere
+                    AnimatedVisibility(
+                        visible = resumedHere != null,
+                        enter = fadeIn() + androidx.compose.animation.expandVertically(),
+                        exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.shrinkVertically(),
+                    ) {
+                        shownResume?.let { (_, position) ->
+                            SounResumePill(
+                                positionMs = position,
+                                color = TextBackgroundColor,
+                                onStartOver = playerConnection::startOverResumed,
+                                onTimeout = playerConnection::dismissResumed,
+                            )
+                        }
                     }
                 }
 

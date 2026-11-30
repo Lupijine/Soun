@@ -199,7 +199,13 @@ private fun NewMiniPlayer(
     // Player states - only collect what's needed at this level
     val playbackState by playerConnection.playbackState.collectAsState()
     val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
-    val canSkipNext by playerConnection.canSkipNext.collectAsStateWithLifecycle()
+    val canSkipNextItem by playerConnection.canSkipNext.collectAsStateWithLifecycle()
+    val chapterState by playerConnection.chapterState.collectAsStateWithLifecycle()
+    val currentChapterIndex by playerConnection.currentChapterIndex.collectAsStateWithLifecycle()
+    // Soun: in a track with chapters, next moves to the next chapter, also in the last track.
+    val canSkipNext =
+        canSkipNextItem ||
+            (chapterState.mediaId == mediaMetadata?.id && chapterState.chapters.isNotEmpty() && currentChapterIndex < chapterState.chapters.lastIndex)
     val canSkipPrevious by playerConnection.canSkipPrevious.collectAsStateWithLifecycle()
 
     // Cast state - safely access castConnectionHandler to prevent crashes during service lifecycle changes
@@ -650,7 +656,13 @@ private fun LegacyMiniPlayer(
 
     val playbackState by playerConnection.playbackState.collectAsState()
     val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
-    val canSkipNext by playerConnection.canSkipNext.collectAsStateWithLifecycle()
+    val canSkipNextItem by playerConnection.canSkipNext.collectAsStateWithLifecycle()
+    val chapterState by playerConnection.chapterState.collectAsStateWithLifecycle()
+    val currentChapterIndex by playerConnection.currentChapterIndex.collectAsStateWithLifecycle()
+    // Soun: in a track with chapters, next moves to the next chapter, also in the last track.
+    val canSkipNext =
+        canSkipNextItem ||
+            (chapterState.mediaId == mediaMetadata?.id && chapterState.chapters.isNotEmpty() && currentChapterIndex < chapterState.chapters.lastIndex)
     val canSkipPrevious by playerConnection.canSkipPrevious.collectAsStateWithLifecycle()
 
     val castHandler =
