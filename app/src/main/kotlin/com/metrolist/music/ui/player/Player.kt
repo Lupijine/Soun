@@ -354,9 +354,7 @@ fun BottomSheetPlayer(
     val automix by playerConnection.service.automixItems.collectAsStateWithLifecycle()
     val repeatMode by playerConnection.repeatMode.collectAsStateWithLifecycle()
     val canSkipPrevious by playerConnection.canSkipPrevious.collectAsStateWithLifecycle()
-    val canSkipNextItem by playerConnection.canSkipNext.collectAsStateWithLifecycle()
-    // Soun: in a track with chapters, next moves to the next chapter, also in the last track.
-    val canSkipNext = canSkipNextItem || (chapters.isNotEmpty() && currentChapterIndex < chapters.lastIndex)
+    val canSkipNext by playerConnection.canSkipNext.collectAsStateWithLifecycle()
     val isMuted by playerConnection.isMuted.collectAsStateWithLifecycle()
 
     val sliderStyle by rememberEnumPreference(SliderStyleKey, SliderStyle.DEFAULT)
@@ -435,7 +433,7 @@ fun BottomSheetPlayer(
         enabled = playerBackground != PlayerBackgroundStyle.BLUR && !(playerBackground == PlayerBackgroundStyle.DEFAULT && useBlackBackground),
     )
 
-    if (!canSkipNextItem && automix.isNotEmpty()) {
+    if (!canSkipNext && automix.isNotEmpty()) {
         playerConnection.service.addToQueueAutomix(automix[0], 0)
     }
 
@@ -1325,12 +1323,6 @@ fun BottomSheetPlayer(
                     SounProgressBar(
                         value = (sliderPosition ?: effectivePosition).toFloat(),
                         valueRange = 0f..(if (duration == C.TIME_UNSET) 0f else duration.toFloat()),
-                        markers =
-                            if (duration == C.TIME_UNSET || duration <= 0L) {
-                                emptyList()
-                            } else {
-                                chapters.map { it.startMs.toFloat() / duration }
-                            },
                         onValueChange = {
                             if (!isListenTogetherGuest) {
                                 sliderPosition = it.toLong()

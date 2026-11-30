@@ -421,8 +421,6 @@ class MusicService :
         val wrapper = LyricLinePlayer(target)
         wrapper.line = previous?.line
         wrapper.chapter = previous?.chapter
-        wrapper.hasChapters = previous?.hasChapters ?: false
-        wrapper.chapterNavigator = chapterNavigator
         lyricLinePlayer = wrapper
         return wrapper
     }
@@ -432,48 +430,10 @@ class MusicService :
     val chapterState = MutableStateFlow(ChapterState())
     val currentChapterIndex = MutableStateFlow(-1)
 
-    private val chapterNavigator =
-        object : ChapterNavigator {
-            override fun nextChapter(): Boolean = seekToNextChapter()
-
-            override fun previousChapter(): Boolean = seekToPreviousChapter()
-        }
-
     private fun activeChapters(): List<Chapter> {
         val state = chapterState.value
         if (state.chapters.isEmpty() || state.mediaId != player.currentMediaItem?.mediaId) return emptyList()
         return state.chapters
-    }
-
-    /** Jumps to the next chapter of the current track; false when there is none (go to the next track). */
-    fun seekToNextChapter(): Boolean {
-        val chapters = activeChapters()
-        if (chapters.isEmpty()) return false
-        val next = chapters.firstOrNull { it.startMs > player.currentPosition + 500 } ?: return false
-        player.seekTo(next.startMs)
-        currentChapterIndex.value = chapters.indexOf(next)
-        return true
-    }
-
-    /**
-     * Back to the start of the current chapter, or to the previous one in its first seconds;
-     * false at the very start of the track (go to the previous track).
-     */
-    fun seekToPreviousChapter(): Boolean {
-        val chapters = activeChapters()
-        if (chapters.isEmpty()) return false
-        val position = player.currentPosition
-        val index = chapters.indexOfLast { it.startMs <= position }
-        if (index < 0) return false
-        val target =
-            when {
-                position - chapters[index].startMs > 3_000 -> index
-                index > 0 -> index - 1
-                else -> return false
-            }
-        player.seekTo(chapters[target].startMs)
-        currentChapterIndex.value = target
-        return true
     }
 
     /** Soun: where the part of the current track that is playing ends (for the sleep timer). */
@@ -1015,7 +975,6 @@ class MusicService :
                 chapterState.value = ChapterState()
                 currentChapterIndex.value = -1
                 lyricLinePlayer?.chapter = null
-                lyricLinePlayer?.hasChapters = false
                 if (metadata == null || metadata.isEpisode) return@collectLatest
                 var durationMs = metadata.duration * 1000L
                 if (durationMs <= 0L) {
@@ -1031,7 +990,6 @@ class MusicService :
                 val chapters = runCatching { chapterRepository.chapters(metadata.id, durationMs) }.getOrDefault(emptyList())
                 if (chapters.isEmpty() || player.currentMediaItem?.mediaId != metadata.id) return@collectLatest
                 chapterState.value = ChapterState(metadata.id, chapters)
-                lyricLinePlayer?.hasChapters = true
                 while (true) {
                     val index = chapters.indexOfLast { it.startMs <= player.currentPosition }
                     currentChapterIndex.value = index

@@ -453,11 +453,6 @@ class PlayerConnection(
                 castHandler.skipToNext()
                 return
             }
-            // Soun: in a track with chapters, next moves to the next chapter first.
-            if (service.seekToNextChapter()) {
-                player.playWhenReady = true
-                return
-            }
             player.seekToNext()
             if (player.playbackState == Player.STATE_IDLE || player.playbackState == Player.STATE_ENDED) {
                 player.prepare()
@@ -477,11 +472,6 @@ class PlayerConnection(
             val castHandler = service.castConnectionHandler
             if (castHandler?.isCasting?.value == true) {
                 castHandler.skipToPrevious()
-                return
-            }
-
-            if (service.seekToPreviousChapter()) {
-                player.playWhenReady = true
                 return
             }
 
